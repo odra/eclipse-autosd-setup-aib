@@ -1,0 +1,54 @@
+# *******************************************************************************
+# Copyright (c) 2026 Contributors to the Eclipse Foundation
+#
+# See the NOTICE file(s) distributed with this work for additional
+# information regarding copyright ownership.
+#
+# This program and the accompanying materials are made available under the
+# terms of the Apache License Version 2.0 which is available at
+# https://www.apache.org/licenses/LICENSE-2.0
+#
+# SPDX-License-Identifier: Apache-2.0
+# *******************************************************************************
+name: "Setup AIB"
+description: "Extra setup steps to run AIB inside a container (recommended)"
+inputs:
+  release:
+    description: "AIB release version to use. Set to 'main' for latest development version."
+    required: false
+    default: "1.2.3"  
+  container_mode:
+    decription: "Indicates extra setup steps to use AIB inside a container"
+    required: false
+    default: true
+runs:
+  using: "composite"
+  steps:
+    - name: Prepare
+      run: |
+        echo AIB_VERSION=${{ inputs.relase }} >> $GITHUB_ENV
+    - name: Fetch AIB Archive
+      run: |
+        mkdir -p /opt/eclipse-autosd
+
+        wget -O /opt/eclipse-autosd/automotive-image-builder-$AIB_VERSION.tar.gz \
+        https://gitlab.com/CentOS/automotive/src/automotive-image-builder/-/archive/$AIB_VERSION/automotive-image-builder-$AIB_VERSION.tar.gz
+
+    - name: Install AIB Tools
+      run: |
+        tar -zxvpf automotive-image-builder-$AIB_VERSION.tar.gz
+        rm automotive-image-builder-$AIB_VERSION.tar.gz
+
+    - name: Setup /usr/local/bin/aib.sh
+      if: ${{ inputs.container_mode }}
+        cat > /usr/local/bin/aib.sh << EOL
+        /opt/eclipse-autosd/automotive-image-builder-$AIB_VERSION/auto-image-builder.sh \
+        -c quay.io/centos-sig-automotive/automotive-image-builder:$AIB_VERSION \
+        $@
+        EOL
+        chmod +x /usr/local/bin/aib.sh
+
+    - name: Pull AIB Container
+      if: ${{ inputs.container_mode }}
+      run: |
+        podman pull quay.io/centos-sig-automotive/automotive-image-builder:$AIB_VERSION
